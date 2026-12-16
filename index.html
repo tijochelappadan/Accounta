@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accounta</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 16px; max-width: 500px; margin: 0 auto; }
+        h1 { font-size: 1.5rem; margin-bottom: 16px; text-align: center; }
+        
+        .card { background: var(--card-bg); padding: 16px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 16px; }
+        .balance-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+        .balance-item h3 { font-size: 0.8rem; color: #64748b; margin-bottom: 4px; }
+        .balance-item p { font-size: 1rem; font-weight: bold; }
+        .income { color: var(--success); }
+        .expense { color: var(--danger); }
+
+        form { display: flex; flex-direction: column; gap: 12px; }
+        input, select, button { padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; }
+        button { background-color: var(--primary); color: white; border: none; font-weight: bold; cursor: pointer; }
+        button:active { opacity: 0.9; }
+        button:disabled { background-color: #cbd5e1; cursor: not-allowed; }
+
+        .transaction-list { list-style: none; max-height: 350px; overflow-y: auto; }
+        .transaction-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+        .day-header { background: #e2e8f0; font-weight: bold; font-size: 0.8rem; padding: 6px 10px; border-radius: 6px; margin-top: 10px; display: flex; justify-content: space-between; color: #475569; }
+        .delete-btn { background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 1rem; padding: 4px 8px; }
+    </style>
+</head>
+<body>
+
+    <h1>Accounta</h1>
+
+    <!-- Overall Balance Summary -->
+    <div class="card">
+        <h3 style="font-size: 0.85rem; color: #64748b; margin-bottom: 8px; text-align: center;">Overall Balance</h3>
+        <div class="balance-grid">
+            <div class="balance-item">
+                <h3>Net</h3>
+                <p id="totalBalance">$0.00</p>
+            </div>
+            <div class="balance-item">
+                <h3>In</h3>
+                <p id="totalIn" class="income">$0.00</p>
+            </div>
+            <div class="balance-item">
+                <h3>Out</h3>
+                <p id="totalOut" class="expense">$0.00</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons (Add Transaction / Filter) -->
+    <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+        <button onclick="toggleAddModal()" style="flex: 1; background-color: #16a34a;">➕ Add Transaction</button>
+        <button onclick="toggleFilterModal()" style="flex: 1; background-color: #0284c7;">🔍 Filter Transaction</button>
+    </div>
+
+    <!-- Main Screen History Section -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <h3 style="font-size: 1rem;">Transaction History</h3>
+            <span id="filterIndicator" style="font-size: 0.75rem; color: #64748b;">Showing All</span>
+        </div>
+        <ul id="transactionList" class="transaction-list">
+            <!-- Dynamically populated -->
+        </ul>
+    </div>
+
+    <!-- Add Transaction Popup Modal (Now contains Folder Selection) -->
+    <div id="addModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; padding: 16px;">
+        <div style="background: white; padding: 20px; border-radius: 12px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 1.1rem;">New Transaction</h3>
+                <button onclick="toggleAddModal()" style="background: none; border: none; font-size: 1.5rem; color: #64748b; cursor: pointer; padding: 0 8px;">&times;</button>
+            </div>
+
+            <!-- Folder Connection inside Popup -->
+            <div style="margin-bottom: 14px; text-align: center; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
+                <button id="selectFolderBtn" onclick="pickDirectory()" style="background-color: #475569; width: 100%; font-size: 0.9rem; padding: 10px;">📁 Select Local Data Folder</button>
+                <p id="folderStatus" style="font-size: 0.75rem; color: #64748b; margin-top: 6px;">Checking local folder connection...</p>
+            </div>
+
+            <form id="transactionForm">
+                <input type="date" id="transactionDate" required>
+                <input type="text" id="description" placeholder="Description (e.g., Groceries)" required>
+                <input type="number" id="amount" placeholder="Amount ($)" step="0.01" required>
+                <select id="type">
+                    <option value="IN">Cash In (Income)</option>
+                    <option value="OUT">Cash Out (Expense)</option>
+                </select>
+                <button type="submit" id="submitBtn" style="background-color: #16a34a;" disabled>Save Transaction</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Filter Dates Popup Modal -->
+    <div id="filterModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; padding: 16px;">
+        <div style="background: white; padding: 20px; border-radius: 12px; width: 100%; max-width: 400px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h3 style="font-size: 1.1rem;">Filter by Dates</h3>
+                <button onclick="toggleFilterModal()" style="background: none; border: none; font-size: 1.5rem; color: #64748b; cursor: pointer; padding: 0 8px;">&times;</button>
+            </div>
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+                <div style="flex: 1;">
+                    <label style="font-size: 0.75rem; color: #64748b;">From:</label>
+                    <input type="date" id="filterFrom" style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="font-size: 0.75rem; color: #64748b;">To:</label>
+                    <input type="date" id="filterTo" style="width: 100%; padding: 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button onclick="applyFilter()" style="flex: 1; background-color: #0284c7; padding: 10px;">Apply Filter</button>
+                <button onclick="clearFilter()" style="flex: 1; background-color: #64748b; padding: 10px;">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let transactions = [];
+        let directoryHandle = null;
+        let activeFilterFrom = '';
+        let activeFilterTo = '';
+
+        const form = document.getElementById('transactionForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const transactionList = document.getElementById('transactionList');
+        const totalBalanceEl = document.getElementById('totalBalance');
+        const totalInEl = document.getElementById('totalIn');
+        const totalOutEl = document.getElementById('totalOut');
+        
+        const folderStatusEl = document.getElementById('folderStatus');
+        const selectFolderBtn = document.getElementById('selectFolderBtn');
+        const transactionDateInput = document.getElementById('transactionDate');
+        
+        const addModal = document.getElementById('addModal');
+        const filterModal = document.getElementById('filterModal');
+        const filterFrom = document.getElementById('filterFrom');
+        const filterTo = document.getElementById('filterTo');
+        const filterIndicator = document.getElementById('filterIndicator');
+
+        transactionDateInput.valueAsDate = new Date();
+
+        const dbPromise = indexedDB.open('CashLedgerDB', 1);
+        dbPromise.onupgradeneeded = (e) => {
+            e.target.result.createObjectStore('handles');
+        };
+
+        function storeHandle(handle) {
+            return new Promise((resolve, reject) => {
+                const db = dbPromise.result;
+                const tx = db.transaction('handles', 'readwrite');
+                tx.objectStore('handles').put(handle, 'dirHandle');
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        function getStoredHandle() {
+            return new Promise((resolve, reject) => {
+                const db = dbPromise.result;
+                const tx = db.transaction('handles', 'readonly');
+                const req = tx.objectStore('handles').get('dirHandle');
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        dbPromise.onsuccess = async () => {
+            try {
+                directoryHandle = await getStoredHandle();
+                if (directoryHandle) {
+                    const options = { mode: 'readwrite' };
+                    if ((await directoryHandle.queryPermission(options)) === 'granted') {
+                        folderStatusEl.textContent = 'Connected to local folder! Ready.';
+                        selectFolderBtn.style.backgroundColor = '#16a34a';
+                        submitBtn.disabled = false;
+                        await loadFromFile();
+                    } else {
+                        folderStatusEl.textContent = 'Permission needed. Click folder button to reconnect.';
+                        submitBtn.disabled = true;
+                    }
+                } else {
+                    folderStatusEl.textContent = 'No local folder selected. Please select one.';
+                    submitBtn.disabled = true;
+                }
+            } catch (err) {
+                console.log('No previous folder handle found.', err);
+                folderStatusEl.textContent = 'No local folder selected. Please select one.';
+                submitBtn.disabled = true;
+            }
+            render();
+        };
+
+        async function pickDirectory() {
+            try {
+                directoryHandle = await window.showDirectoryPicker();
+                await storeHandle(directoryHandle);
+                folderStatusEl.textContent = 'Connected to folder! Auto-saving enabled.';
+                selectFolderBtn.style.backgroundColor = '#16a34a';
+                submitBtn.disabled = false;
+                
+                await loadFromFile();
+            } catch (err) {
+                console.log('Folder selection cancelled or denied.', err);
+            }
+        }
+
+        async function saveToFile() {
+            if (!directoryHandle) return;
+            try {
+                const options = { mode: 'readwrite' };
+                if ((await directoryHandle.queryPermission(options)) !== 'granted') {
+                    if ((await directoryHandle.requestPermission(options)) !== 'granted') return;
+                }
+
+                const fileHandle = await directoryHandle.getFileHandle('cash-ledger-data.json', { create: true });
+                const writable = await fileHandle.createWritable();
+                await writable.write(JSON.stringify(transactions, null, 2));
+                await writable.close();
+            } catch (err) {
+                console.error('Error writing to local folder:', err);
+            }
+        }
+
+        async function loadFromFile() {
+            if (!directoryHandle) return;
+            try {
+                const fileHandle = await directoryHandle.getFileHandle('cash-ledger-data.json');
+                const file = await fileHandle.getFile();
+                const content = await file.text();
+                if (content) {
+                    transactions = JSON.parse(content);
+                }
+            } catch (err) {
+                console.log('No existing data file found in the chosen folder yet. Starting fresh.');
+                transactions = [];
+            }
+            render();
+        }
+
+        function toggleAddModal() {
+            addModal.style.display = addModal.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function toggleFilterModal() {
+            filterModal.style.display = filterModal.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        function applyFilter() {
+            activeFilterFrom = filterFrom.value;
+            activeFilterTo = filterTo.value;
+            if (activeFilterFrom || activeFilterTo) {
+                filterIndicator.textContent = `Filtered (${activeFilterFrom || 'Start'} to ${activeFilterTo || 'End'})`;
+            } else {
+                filterIndicator.textContent = 'Showing All';
+            }
+            toggleFilterModal();
+            render();
+        }
+
+        function clearFilter() {
+            filterFrom.value = '';
+            filterTo.value = '';
+            activeFilterFrom = '';
+            activeFilterTo = '';
+            filterIndicator.textContent = 'Showing All';
+            toggleFilterModal();
+            render();
+        }
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!directoryHandle) {
+                alert('Please select a local folder first!');
+                return;
+            }
+
+            const description = document.getElementById('description').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const type = document.getElementById('type').value;
+            const rawDate = transactionDateInput.value;
+
+            const newTransaction = {
+                id: Date.now(),
+                description,
+                amount,
+                type,
+                date: rawDate
+            };
+
+            transactions.unshift(newTransaction);
+            saveAndRender();
+            form.reset();
+            transactionDateInput.valueAsDate = new Date();
+            toggleAddModal();
+        });
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            saveAndRender();
+        }
+
+        function saveAndRender() {
+            saveToFile();
+            render();
+        }
+
+        function render() {
+            // Calculate overall totals from ALL transactions
+            let totalIn = 0;
+            let totalOut = 0;
+            transactions.forEach(t => {
+                if (t.type === 'IN') totalIn += t.amount;
+                else totalOut += t.amount;
+            });
+
+            const overallNet = totalIn - totalOut;
+            totalBalanceEl.textContent = `$${overallNet.toFixed(2)}`;
+            totalInEl.textContent = `$${totalIn.toFixed(2)}`;
+            totalOutEl.textContent = `$${totalOut.toFixed(2)}`;
+
+            transactionList.innerHTML = '';
+
+            // Filter transactions based on date range
+            let filteredTransactions = transactions.filter(t => {
+                if (!t.date) return false;
+                if (activeFilterFrom && t.date < activeFilterFrom) return false;
+                if (activeFilterTo && t.date > activeFilterTo) return false;
+                return true;
+            });
+
+            // Sort filtered transactions in DESCENDING order (newest to oldest)
+            filteredTransactions.sort((a, b) => b.date.localeCompare(a.date));
+
+            if (filteredTransactions.length === 0) {
+                transactionList.innerHTML = '<p style="text-align:center; color:#94a3b8; padding: 20px;">No transactions found.</p>';
+                return;
+            }
+
+            // Calculate running cumulative balance up to each date
+            let chronologicalAll = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+            let runningMap = {};
+            let currentRunningSum = 0;
+            
+            chronologicalAll.forEach(t => {
+                if (t.type === 'IN') currentRunningSum += t.amount;
+                else currentRunningSum -= t.amount;
+                runningMap[t.id] = currentRunningSum;
+            });
+
+            // Render with Day Balances inserted between date groups
+            let lastDateRendered = null;
+            filteredTransactions.forEach(t => {
+                if (t.date !== lastDateRendered) {
+                    lastDateRendered = t.date;
+                    
+                    let dayItems = chronologicalAll.filter(item => item.date === lastDateRendered);
+                    let lastItemOfDay = dayItems[dayItems.length - 1];
+                    let cumulativeBalanceForDay = runningMap[lastItemOfDay.id];
+
+                    const dayHeader = document.createElement('div');
+                    dayHeader.className = 'day-header';
+                    dayHeader.innerHTML = `
+                        <span>📅 ${lastDateRendered}</span>
+                        <span>Balance till date: <strong style="color: ${cumulativeBalanceForDay >= 0 ? '#16a34a' : '#dc2626'}">$${cumulativeBalanceForDay.toFixed(2)}</strong></span>
+                    `;
+                    transactionList.appendChild(dayHeader);
+                }
+
+                const li = document.createElement('li');
+                li.className = 'transaction-item';
+                li.innerHTML = `
+                    <div>
+                        <strong>${t.description}</strong>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span class="${t.type === 'IN' ? 'income' : 'expense'}">
+                            ${t.type === 'IN' ? '+' : '-'}$${t.amount.toFixed(2)}
+                        </span>
+                        <button class="delete-btn" onclick="deleteTransaction(${t.id})">&times;</button>
+                    </div>
+                `;
+                transactionList.appendChild(li);
+            });
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(() => console.log('Service Worker Registered'));
+        }
+    </script>
+</body>
+</html>
